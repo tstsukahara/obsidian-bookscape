@@ -1,10 +1,10 @@
 # Bookscape
 
-Select a cover to explore its links, authors, and tags in Obsidian. Select an author or tag to see the books connected to it.
+Explore your Obsidian reading notes as a graph. Zoom in to see covers, authors and tags. Click a book to open its note.
 
 [日本語](#日本語)
 
-![Selecting a tag and exploring the books connected to it](images/bookscape-demo.gif)
+![Zooming in and following a tag to related books](images/bookscape-demo.gif)
 
 ## Open your map
 
@@ -26,16 +26,16 @@ cover: "[[Covers/River Almanac.jpg]]"
 
 ## Explore connections
 
-- Click a book to highlight its neighbors. Choose a related title to see the connection, or **Open reading note** to open the note in a new tab.
-- Hover over a cover or select it to see the title. Select an author or a colored tag to list its books. Select the line between two books to see their link path.
-- Use **Tags** to hide or restore individual tags and their lines. Bookscape assigns each tag a random color and saves it with your filters.
-- Drag a book to pin it. Select it and choose **Unpin** to let it move again. Drag the background to pan. Use the wheel, pinch, or toolbar to zoom and fit the map.
+- Hover over a point to highlight its immediate connections. Zoom in to reveal book covers and the names of authors and tags. Click or tap a book to open its reading note.
+- Right-click or long-press a book to see related titles, inspect connections, or pin its position. Select an author or tag to list its books. Select a line between books to trace the link path.
+- Open the gear in the upper right to adjust node size, line thickness, spacing and the zoom levels at which covers and names appear. Expand **Tags** to filter the map. Each tag keeps its randomly assigned color.
+- Drag a book and release it to let nearby books settle around it. Pinned books stay in place until you unpin them. Drag the background to pan. Zoom with the wheel or a pinch gesture.
 
 Bookscape follows internal links in either direction through up to two intermediate books or author notes. It shows a shortest path. Author notes must be in the configured author folder and match an author name recorded on a book. A list of authors works for collaborations. Names are compared without spaces. A tag or link to an author note can also match an author name. The details distinguish a shared author from a mention.
 
 ## Images and network access
 
-Bookscape tries the cover property and embedded images in the note. A linked remote image loads from its original host. If no image is available and a book is in view, Bookscape automatically sends its valid ISBN to [Open Library](https://openlibrary.org/dev/docs/api/covers) to request a cover. This lookup is on by default. Turn off **Look up missing covers** in settings to stop ISBN requests.
+Bookscape tries the cover property and embedded images in the note. A linked remote image loads from its original host. When a visible book reaches the cover zoom level and has no image, Bookscape automatically sends its valid ISBN to [Open Library](https://openlibrary.org/dev/docs/api/covers) to request a cover. This lookup is on by default. Turn off **Look up missing covers** in settings to stop ISBN requests.
 
 Requests are spaced at least 3.1 seconds apart. Results are temporarily cached in memory. If a cover is missing or the service is unavailable, the map displays a book icon. The map reads your notes and stores settings, tag colors, hidden tags, and pinned positions in the plugin's data file.
 
@@ -53,10 +53,10 @@ Bookscapeは、読書メモをもとに本と著者、タグのつながりを�
 
 ### 本のつながりをたどる
 
-- 本を選ぶと、関連する本と線が強調されます。関連する本の書名を選ぶと、つながりの理由を確認できます。「読書メモを開く」を押すと、元のノートが新しいタブで開きます。
-- 書影にポインターを重ねるか、本を選ぶと書名を確認できます。著者名やタグを選ぶと、該当する本の一覧が表示されます。本どうしを結ぶ線を選ぶと、リンクの経路を確認できます。
-- 「タグ」でタグごとに表示を切り替えられます。タグの色はランダムに決まり、次回も同じ色で表示されます。
-- 本をドラッグすると位置が固定されます。本を選んで固定を解除すると、自動配置に戻ります。背景のドラッグでマップを移動し、ホイールやピンチ操作で拡大・縮小できます。固定した位置と非表示にしたタグは次回も引き継ぎます。
+- 点にポインターを重ねると、直接つながる点と線が強調されます。拡大すると書影や著者名、タグ名が現れます。本をクリックまたはタップすると読書メモが開きます。
+- 本を右クリックまたは長押しすると、関連する本を調べたり、位置を固定したりできます。著者やタグを選ぶと該当する本の一覧が開きます。本どうしを結ぶ線を選ぶと、リンクの経路を確認できます。
+- 右上の歯車から、点の大きさ、線の太さ、本どうしの間隔、書影や名前を表示する倍率を調整できます。「タグ」で表示するタグを選べます。ランダムに決まったタグの色は次回も引き継ぎます。
+- 本をドラッグして離すと周囲の本と一緒に並び直します。固定した本は固定を解除するまで位置を保ちます。背景のドラッグで移動し、ホイールやピンチ操作で拡大・縮小できます。
 
 内部リンクは向きに関係なくたどります。経由する本や著者のノートは最大2件です。複数の経路がある場合は、最短の経路を1つ表示します。
 
@@ -64,7 +64,7 @@ Bookscapeは、読書メモをもとに本と著者、タグのつながりを�
 
 ### 書影と外部通信
 
-書影は、読書メモの書影プロパティや本文の埋め込み画像を優先します。外部の画像はリンク先から読み込みます。画像がない本が画面に入ると、初期設定では有効なISBNを[Open Library](https://openlibrary.org/dev/docs/api/covers)に送って書影を探します。設定でISBNの自動検索をオフにできます。
+書影は、読書メモの書影プロパティや本文の埋め込み画像を優先します。外部の画像はリンク先から読み込みます。書影を表示する倍率に達すると、画面内の画像がない本について、初期設定では有効なISBNを[Open Library](https://openlibrary.org/dev/docs/api/covers)に送って書影を探します。設定でISBNの自動検索をオフにできます。
 
 問い合わせの間隔は3.1秒以上空け、結果を一時的にメモリに保存します。書影が見つからない場合や通信できない場合は、本のアイコンを表示します。設定、タグの色と表示状態、固定した位置はプラグインのデータファイルに保存します。
 

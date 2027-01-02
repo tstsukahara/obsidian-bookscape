@@ -74,7 +74,7 @@ export class CoverQueue {
         if (!this.stopped) url = URL.createObjectURL(blob);
       }
     } catch {
-      // Keep the title card offline or when the service is unavailable.
+      // Keep the book icon offline or when the service is unavailable.
     }
     if (this.stopped) return;
     const old = this.cache.get(isbn);

@@ -4,7 +4,18 @@ import type Bookscape from "./main";
 import { ui } from "./i18n";
 import { library } from "./library";
 import { connect, noteName, Point, Relation } from "./graph";
-import { arrange, Card, MapNode, distanceToLine, fit, Line } from "./layout";
+import {
+  releaseBook,
+  setSpacing,
+  appearance,
+  displayDefaults,
+  arrange,
+  Card,
+  MapNode,
+  distanceToLine,
+  fit,
+  Line,
+} from "./layout";
 import { isbnKey, embeddedCover } from "./covers";
 
 interface Hub extends MapNode {
@@ -29,7 +40,10 @@ export class MapView extends ItemView {
   private stage!: HTMLElement;
   private layer!: HTMLElement;
   private panel!: HTMLElement;
-  private count!: HTMLElement;
+  private count = "";
+  private gear!: HTMLButtonElement;
+  private simulation?: ReturnType<typeof arrange>;
+  private hovering?: MapNode;
   private canvas!: HTMLCanvasElement;
   private cards = new Map<string, Card>();
   private lines: Line[] = [];
@@ -67,17 +81,22 @@ export class MapView extends ItemView {
     const root = this.contentEl;
     root.empty();
     root.addClass("bookscape");
-    const bar = root.createDiv("bs-tools");
-    this.count = bar.createSpan();
-    button(bar, ui.tags, () => this.tags());
-    button(bar, ui.zoomOut, () => this.zoom(1 / 1.25), "minus");
-    button(bar, ui.zoomIn, () => this.zoom(1.25), "plus");
-    button(bar, ui.fit, () => this.fitAll(), "maximize");
-    button(bar, ui.refresh, () => this.reload(), "refresh-cw");
+    this.gear = button(
+      root,
+      ui.settings,
+      () => {
+        if (this.gear.getAttribute("aria-expanded") === "true") this.clearSelection();
+        else this.settings();
+      },
+      "settings",
+    );
+    this.gear.addClass("bs-gear");
+    this.gear.setAttribute("aria-expanded", "false");
     this.stage = root.createDiv("bs-stage");
     this.canvas = this.stage.createEl("canvas");
     this.layer = this.stage.createDiv("bs-layer");
     this.panel = root.createDiv("bs-panel");
+    this.gear.setAttribute("aria-controls", (this.panel.id = "bookscape-" + crypto.randomUUID()));
     this.panel.hide();
     root.onkeydown = (event) => {
       if (event.key === "Escape") this.clearSelection();
@@ -92,6 +111,7 @@ export class MapView extends ItemView {
   }
 
   async onClose() {
+    this.simulation?.stop();
     this.observer?.disconnect();
     this.releaseCovers();
     if (this.frame !== undefined) this.contentEl.win.cancelAnimationFrame(this.frame);
@@ -105,6 +125,7 @@ export class MapView extends ItemView {
     const { books, authorLinks } = library(this.app, this.plugin.data.settings);
     const edges = connect(books, authorLinks, new Set(this.plugin.data.hidden));
     this.releaseCovers();
+    this.simulation?.stop();
     this.layer.empty();
     this.clearSelection();
     const previous = this.cards;
@@ -136,7 +157,16 @@ export class MapView extends ItemView {
         fy: pin?.y,
       };
       el.toggleClass("is-pinned", !!pin);
-      el.onclick = () => this.selectBook(card);
+      el.onclick = () => {
+        this.clearSelection();
+        this.openNote(card);
+      };
+      el.oncontextmenu = (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        this.selectBook(card);
+      };
+      this.trackHover(card);
       this.cards.set(book.path, card);
     }
     this.lines = edges.map((edge) => ({
@@ -154,8 +184,13 @@ export class MapView extends ItemView {
       .filter((g) => g.kind === "author" || !hidden.includes(g.label))
       .map((group) => this.createHub(group, oldGroups));
     const spokes = this.hubs.flatMap((target) => target.books.map((source) => ({ source, target })));
-    this.count.setText(ui.count(books.length, this.direct.length + spokes.length));
-    arrange(this.nodes(), [...this.direct, ...spokes]);
+    this.count = ui.count(books.length, this.direct.length + spokes.length);
+    this.simulation = arrange(this.nodes(), [...this.direct, ...spokes], this.plugin.data.display.spacing);
+    this.simulation
+      .on("tick", () => this.draw())
+      .on("end", () => {
+        if (this.autoFit) this.fitAll();
+      });
     if (this.autoFit || !previous.size) this.fitAll();
     else this.draw();
   }
@@ -171,14 +206,15 @@ export class MapView extends ItemView {
       cls: "bs-hub " + (tag ? "bs-topic" : "bs-author"),
       attr: { title, "aria-label": title },
     });
-    if (!tag) setIcon(el.createSpan(), "user-round");
-    el.createSpan({ text: title });
+
+    el.createSpan({ cls: "bs-name", text: title });
     const books = [...group.members].map((path) => this.cards.get(path)!);
     const hue = this.plugin.data.tagColors["#" + group.label];
     const color = tag ? "hsl(" + hue + ", 70%, 48%)" : undefined;
     if (color) el.setCssProps({ "--bs-color": color });
     const old = previous.get(group.kind + ":" + group.label);
     const hub: Hub = { el, group, books, color, x: old?.x ?? NaN, y: old?.y ?? NaN };
+    this.trackHover(hub);
     el.onclick = () => this.selectHub(hub);
     return hub;
   }
@@ -275,7 +311,15 @@ export class MapView extends ItemView {
         h = this.stage.clientHeight;
       if (!w || !h) return;
       const { x, y, zoom } = this.origin;
-      this.layer.setCssProps({ transform: "translate(" + x + "px," + y + "px) scale(" + zoom + ")" });
+      const display = this.plugin.data.display;
+      const mode = appearance(zoom, display);
+      this.layer.toggleClass("show-covers", mode.covers);
+      this.layer.toggleClass("show-names", mode.labels);
+      this.layer.setCssProps({
+        "--bs-size": mode.diameter / zoom + "px",
+        "--bs-label-size": Math.min(18, 13 * Math.sqrt(zoom)) / zoom + "px",
+        transform: "translate(" + x + "px," + y + "px) scale(" + zoom + ")",
+      });
       for (const card of this.cards.values()) {
         const cx = x + card.x * zoom,
           cy = y + card.y * zoom;
@@ -284,7 +328,7 @@ export class MapView extends ItemView {
         });
         this.loadVisible(
           card,
-          cx >= -60 * zoom && cy >= -75 * zoom && cx <= w + 60 * zoom && cy <= h + 75 * zoom,
+          mode.covers && cx >= -60 * zoom && cy >= -75 * zoom && cx <= w + 60 * zoom && cy <= h + 75 * zoom,
         );
       }
       for (const hub of this.hubs) {
@@ -300,31 +344,39 @@ export class MapView extends ItemView {
       ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
       ctx.setTransform(ratio * zoom, 0, 0, ratio * zoom, x * ratio, y * ratio);
       const style = this.contentEl.win.getComputedStyle(this.stage);
-      const active = this.current || this.chosen || this.activeHub;
-      const muted = style.getPropertyValue("--text-muted").trim();
-      const accent = style.getPropertyValue("--interactive-accent").trim();
+      const active = this.hovering || this.current || this.chosen || this.activeHub;
+      const muted =
+        style.getPropertyValue("--graph-line").trim() || style.getPropertyValue("--text-muted").trim();
+      const accent =
+        style.getPropertyValue("--graph-line-highlight").trim() ||
+        style.getPropertyValue("--interactive-accent").trim();
       for (const highlight of [false, true]) {
         if (highlight && !active) break;
         ctx.beginPath();
         for (const line of this.direct) {
-          if (this.highlighted(line) !== highlight) continue;
+          if ((this.hovering ? this.touches(line) : this.highlighted(line)) !== highlight) continue;
           ctx.moveTo(line.source.x, line.source.y);
           ctx.lineTo(line.target.x, line.target.y);
         }
         ctx.strokeStyle = highlight ? accent : muted;
         ctx.globalAlpha = highlight ? 1 : active ? 0.065 : 0.36;
-        ctx.lineWidth = (highlight ? 2.6 : 1.35) / zoom;
+        ctx.lineWidth = ((highlight ? 2.2 : 1) * display.width) / zoom;
         ctx.stroke();
         for (const hub of this.hubs) {
           ctx.beginPath();
           for (const card of hub.books) {
-            if (this.spotlight(hub, card) !== highlight) continue;
+            if (
+              (this.hovering
+                ? hub === this.hovering || card === this.hovering
+                : this.spotlight(hub, card)) !== highlight
+            )
+              continue;
             ctx.moveTo(card.x, card.y);
             ctx.lineTo(hub.x, hub.y);
           }
           ctx.strokeStyle = hub.color ?? (highlight ? accent : muted);
           ctx.globalAlpha = highlight ? 1 : active ? 0.08 : 0.68;
-          ctx.lineWidth = (highlight ? 2.7 : 1.65) / zoom;
+          ctx.lineWidth = ((highlight ? 2.2 : 1) * display.width) / zoom;
           ctx.stroke();
         }
       }
@@ -347,6 +399,9 @@ export class MapView extends ItemView {
   }
 
   private clearSelection() {
+    this.hovering = undefined;
+    this.gear.setAttribute("aria-expanded", "false");
+    this.panel.removeClass("bs-controls");
     this.panel.empty();
     this.panel.hide();
     this.chosen = this.current = undefined;
@@ -371,9 +426,60 @@ export class MapView extends ItemView {
     return body;
   }
 
-  private tags() {
+  private settings(expandTags = false) {
     this.clearSelection();
-    const body = this.details(ui.tags);
+    this.gear.setAttribute("aria-expanded", "true");
+    const body = this.details(ui.settings);
+    this.panel.addClass("bs-controls");
+    body.createDiv({ cls: "bs-count", text: this.count });
+    const actions = body.createDiv("bs-actions");
+    button(actions, ui.zoomOut, () => this.zoom(1 / 1.25), "minus");
+    button(actions, ui.zoomIn, () => this.zoom(1.25), "plus");
+    button(actions, ui.fit, () => this.fitAll(), "maximize");
+    button(actions, ui.refresh, () => this.reload(), "refresh-cw");
+    const { display } = this.plugin.data;
+    const controls = {
+      size: [0.5, 2],
+      width: [0.5, 3],
+      spacing: [0.7, 2],
+      covers: [0.25, 2.75],
+      labels: [0.25, 2.75],
+    } as const;
+    for (const key of Object.keys(controls) as (keyof typeof controls)[]) {
+      const row = body.createEl("label", { cls: "bs-range" });
+      row.createSpan({ text: ui[key] });
+      const value = row.createEl("output");
+      const [min, max] = controls[key];
+      const input = row.createEl("input", {
+        type: "range",
+        attr: { min: String(min), max: String(max), step: "0.05", "aria-label": ui[key] },
+      });
+      input.value = String(display[key]);
+      const render = () => value.setText(Number(input.value).toFixed(2) + "×");
+      render();
+      input.oninput = () => {
+        display[key] = Number(input.value);
+        render();
+        if (key === "spacing") {
+          if (this.simulation) setSpacing(this.simulation, display.spacing);
+          this.settle();
+        } else this.draw();
+      };
+      input.onchange = () => this.plugin.save();
+    }
+    button(body, ui.resetDisplay, () => {
+      Object.assign(display, displayDefaults);
+      this.plugin.save();
+      this.reload();
+      this.settings();
+    }).addClass("bs-row");
+    const filters = body.createEl("details");
+    filters.open = expandTags;
+    filters.createEl("summary", { text: ui.tags });
+    this.tags(filters);
+  }
+
+  private tags(body: HTMLElement) {
     const { data } = this.plugin;
     const tags = this.groups.filter((g) => g.kind === "tag").sort((a, b) => b.members.size - a.members.size);
     if (!tags.length) body.createEl("p", { text: ui.noTags });
@@ -392,7 +498,7 @@ export class MapView extends ItemView {
       label.createEl("small", { text: String(members.size) });
       input.onchange = () => {
         data.hidden = input.checked ? data.hidden.filter((t) => t !== tag) : [...data.hidden, tag];
-        const offset = body.scrollTop;
+        const offset = body.parentElement!.scrollTop;
         this.updateTags();
         this.panel.querySelector(".bs-body")!.scrollTop = offset;
       };
@@ -402,7 +508,7 @@ export class MapView extends ItemView {
   private updateTags() {
     this.plugin.save();
     this.reload();
-    this.tags();
+    this.settings(true);
   }
 
   private selectBook(card: Card) {
@@ -440,18 +546,19 @@ export class MapView extends ItemView {
 
   private pin(card: Card) {
     this.plugin.data.pins[card.book.path] = { x: card.x, y: card.y };
-    card.fx = card.x;
-    card.fy = card.y;
+    releaseBook(card, true);
     card.el.addClass("is-pinned");
     this.plugin.save();
   }
 
+  private openNote(card: Card) {
+    const file = this.app.vault.getAbstractFileByPath(card.book.path);
+    if (file instanceof TFile) void this.app.workspace.getLeaf("tab").openFile(file);
+    else new Notice(ui.missing);
+  }
+
   private openNoteButton(body: HTMLElement, card: Card, label: string) {
-    button(body, label, () => {
-      const file = this.app.vault.getAbstractFileByPath(card.book.path);
-      if (file instanceof TFile) void this.app.workspace.getLeaf("tab").openFile(file);
-      else new Notice(ui.missing);
-    }).addClass("bs-row");
+    button(body, label, () => this.openNote(card)).addClass("bs-row");
   }
 
   private selectLine(line: Line) {
@@ -497,9 +604,42 @@ export class MapView extends ItemView {
     this.draw();
   }
 
+  private touches(line: Line) {
+    return this.hovering === line.source || this.hovering === line.target;
+  }
+
+  private trackHover(node: MapNode) {
+    node.el.onpointerenter = (e) => {
+      if (e.pointerType === "touch" || e.buttons || this.panel.isShown()) return;
+      this.hovering = node;
+      this.current = this.activeHub = undefined;
+      this.neighbors.clear();
+      if ("book" in node) {
+        this.current = node as Card;
+        for (const line of this.direct) {
+          if (this.touches(line)) this.neighbors.add(line.source === node ? line.target : line.source);
+        }
+      } else {
+        this.activeHub = node as Hub;
+        this.activeHub.books.forEach((c) => this.neighbors.add(c));
+      }
+      this.emphasize();
+    };
+    node.el.onpointerleave = () => {
+      if (this.hovering === node) this.clearSelection();
+    };
+  }
+
+  private settle() {
+    this.simulation?.alpha(0.42).alphaTarget(0).restart();
+  }
+
   private gestures() {
     const stage = this.stage;
     const pointers = new Map<number, Point>();
+    let hold: number | undefined;
+    const cancelHold = () => this.contentEl.win.clearTimeout(hold);
+    this.register(cancelHold);
     let drag: { start: Point; offset: Point; card?: Card; moved: boolean } | undefined;
     let suppressClick = false;
     function local(e: MouseEvent) {
@@ -517,12 +657,29 @@ export class MapView extends ItemView {
     };
     stage.onpointerdown = (event) => {
       if (event.button !== 0) return;
-      if ((event.target as HTMLElement).closest(".bs-hub")) return;
+      if ((event.target as HTMLElement).closest(".bs-hub")) {
+        suppressClick = false;
+        return;
+      }
+      cancelHold();
+      if (this.hovering || this.panel.isShown()) this.clearSelection();
       const start = local(event);
       pointers.set(event.pointerId, start);
       suppressClick = pointers.size > 1;
+      if (suppressClick && drag?.moved && drag.card) {
+        drag.card.fx = this.plugin.data.pins[drag.card.book.path]?.x;
+        drag.card.fy = this.plugin.data.pins[drag.card.book.path]?.y;
+        this.settle();
+      }
       const el = (event.target as HTMLElement).closest(".bs-card");
       const card = el ? [...this.cards.values()].find((c) => c.el === el) : undefined;
+      if (card && event.pointerType === "touch" && !suppressClick) {
+        hold = this.contentEl.win.setTimeout(() => {
+          suppressClick = true;
+          drag = undefined;
+          this.selectBook(card);
+        }, 550);
+      }
       const offset = card ? { x: card.x, y: card.y } : { ...this.origin };
       drag = suppressClick ? undefined : { start, offset, card, moved: false };
       (el ?? stage).setPointerCapture(event.pointerId);
@@ -541,30 +698,39 @@ export class MapView extends ItemView {
       const dx = p.x - drag.start.x,
         dy = p.y - drag.start.y;
       if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+      cancelHold();
       drag.moved = suppressClick = true;
       this.autoFit = false;
       const target = drag.card ?? this.origin;
       const scale = drag.card ? this.origin.zoom : 1;
       target.x = drag.offset.x + dx / scale;
       target.y = drag.offset.y + dy / scale;
+      if (drag.card) {
+        drag.card.fx = target.x;
+        drag.card.fy = target.y;
+        this.simulation?.alphaTarget(0.25).restart();
+      }
       this.draw();
     };
-    stage.onpointerup = (event) => {
+    stage.onpointerup = stage.onpointercancel = (event) => {
+      cancelHold();
       pointers.delete(event.pointerId);
       if (drag?.moved && drag.card) {
-        this.pin(drag.card);
-        this.selectBook(drag.card);
+        const card = drag.card;
+        if (this.plugin.data.pins[card.book.path]) this.pin(card);
+        else releaseBook(card, false);
+        this.settle();
       }
-      drag = undefined;
-    };
-    stage.onpointercancel = (event) => {
-      pointers.delete(event.pointerId);
       drag = undefined;
     };
     stage.addEventListener(
       "click",
       (event) => {
-        if (suppressClick && event.detail) {
+        if (
+          suppressClick &&
+          (event.detail || (event instanceof PointerEvent && event.pointerType === "touch"))
+        ) {
+          suppressClick = false;
           event.stopPropagation();
           return;
         }

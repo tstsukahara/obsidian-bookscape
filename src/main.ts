@@ -1,3 +1,4 @@
+import { displayDefaults } from "./layout";
 import { Notice, Plugin, PluginSettingTab, Setting, normalizePath } from "obsidian";
 import { defaults, Settings } from "./library";
 import { Point } from "./graph";
@@ -6,6 +7,7 @@ import { ui } from "./i18n";
 import { MapView, VIEW } from "./view";
 
 interface Data {
+  display: typeof displayDefaults;
   settings: Settings;
   hidden: string[];
   pins: Record<string, Point>;
@@ -13,14 +15,25 @@ interface Data {
 }
 
 export default class Bookscape extends Plugin {
-  data: Data = { settings: { ...defaults }, hidden: [], pins: {}, tagColors: {} };
+  data: Data = {
+    display: { ...displayDefaults },
+    settings: { ...defaults },
+    hidden: [],
+    pins: {},
+    tagColors: {},
+  };
   covers = new CoverQueue();
   private pending = Promise.resolve();
   private refreshTimer?: number;
 
   async onload() {
     const data: Partial<Data> = (await this.loadData()) ?? {};
-    this.data = { ...this.data, ...data, settings: { ...defaults, ...data.settings } };
+    this.data = {
+      ...this.data,
+      ...data,
+      display: { ...displayDefaults, ...data.display },
+      settings: { ...defaults, ...data.settings },
+    };
     this.registerView(VIEW, (leaf) => new MapView(leaf, this));
     this.addCommand({ id: "open-map", name: ui.open, callback: () => this.openMap() });
     this.addRibbonIcon("book-open", ui.open, () => this.openMap());
