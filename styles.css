@@ -1,0 +1,311 @@
+.workspace-leaf-content .view-content.bookscape {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  background: var(--background-primary);
+  container-type: inline-size;
+}
+
+.bookscape .bs-heading,
+.bookscape .bs-tag {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bookscape .bs-count,
+.bookscape .bs-tag span {
+  flex: 1;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.bookscape .bs-stage {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  background: var(--background-primary);
+}
+
+.bookscape .bs-stage:active {
+  cursor: grabbing;
+}
+.bookscape .bs-stage canvas,
+.bookscape .bs-empty {
+  position: absolute;
+  inset: 0;
+}
+.bookscape .bs-stage canvas {
+  width: 100%;
+  height: 100%;
+}
+.bookscape .bs-empty {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 20px;
+  color: var(--text-muted);
+}
+.bookscape .bs-layer {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.bookscape button.bs-gear {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 4;
+  width: 32px;
+  height: 32px;
+  padding: 6px;
+  color: var(--text-muted);
+  background: var(--background-primary);
+  box-shadow: none;
+}
+.bookscape button.bs-gear:is(:hover, [aria-expanded="true"]) {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+.bookscape .bs-panel.bs-controls {
+  top: 48px;
+  max-height: calc(100% - 58px);
+}
+.bookscape .bs-actions {
+  display: flex;
+  gap: 6px;
+  margin: 10px 0 15px;
+}
+.bookscape .bs-range {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0;
+}
+.bookscape .bs-range input[type="range"] {
+  grid-column: span 2;
+  width: 100%;
+  margin: 3px 0;
+}
+.bookscape .bs-range output {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.bookscape .bs-body summary {
+  cursor: pointer;
+  font-weight: var(--font-semibold);
+  padding: 10px 0;
+}
+.bookscape button.bs-card,
+.bookscape button.bs-hub {
+  position: absolute;
+  pointer-events: auto;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  width: var(--bs-size);
+  height: var(--bs-size);
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  box-shadow: none;
+  background: var(--bs-color, var(--graph-node, var(--text-muted)));
+  transition: opacity 100ms;
+}
+.bookscape button.bs-author {
+  background: var(--background-primary);
+  border: calc(var(--bs-size) * 0.19) solid var(--graph-node, var(--text-muted));
+}
+.bookscape .bs-card > *,
+.bookscape .bs-hub > * {
+  pointer-events: none;
+}
+.bookscape .bs-name {
+  position: absolute;
+  top: calc(100% + 5px);
+  display: none;
+  color: var(--graph-text, var(--text-normal));
+  white-space: nowrap;
+  font-weight: 400;
+  font-size: var(--bs-label-size);
+  text-shadow:
+    0 0 4px var(--background-primary),
+    0 0 6px var(--background-primary);
+}
+.bookscape .show-names .bs-name,
+.bookscape .bs-hub:is(:hover, :focus-visible, .is-selected) .bs-name {
+  display: block;
+}
+.bookscape .bs-cover {
+  display: none;
+}
+.bookscape .show-covers button.bs-card {
+  background: transparent;
+  width: 70px;
+  height: 98px;
+  border-radius: 2px;
+}
+.bookscape .show-covers .bs-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: hsl(var(--bs-hue), 28%, 34%);
+  color: white;
+  border-radius: 2px 5px 5px 2px;
+}
+.bookscape .bs-cover:has(img) {
+  background: transparent;
+}
+.bookscape .bs-cover:has(img) svg {
+  display: none;
+}
+.bookscape .bs-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  object-fit: contain;
+  filter: drop-shadow(1px 3px 3px #0002);
+  -webkit-user-drag: none;
+}
+.bookscape .bs-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--bs-color);
+}
+.bookscape button.bs-hub:is(:hover, :focus-visible, .is-selected) {
+  outline: 2px solid var(--bs-color, var(--interactive-accent));
+  outline-offset: 3px;
+  z-index: 2;
+}
+.bookscape button.bs-hub.is-muted {
+  opacity: 0.23;
+}
+.bookscape .bs-card.is-pinned::after {
+  content: "";
+  position: absolute;
+  right: -2px;
+  top: -3px;
+  border-radius: 50%;
+  background: var(--interactive-accent);
+  width: 7px;
+  height: 7px;
+}
+.bookscape .bs-card.is-muted {
+  filter: grayscale(1);
+  opacity: 0.32;
+}
+.bookscape .bs-card.is-related {
+  filter: drop-shadow(0 0 3px var(--interactive-accent));
+}
+.bookscape .bs-card:is(.is-selected, :focus-visible, :hover) {
+  outline: 3px solid var(--interactive-accent);
+  z-index: 1;
+}
+.bookscape .bs-panel {
+  position: absolute;
+  top: 48px;
+  z-index: 3;
+  right: 12px;
+  width: min(290px, 90%);
+  max-height: calc(100% - 72px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-s);
+  background: var(--background-primary);
+  font-size: var(--font-ui-small);
+  overflow-wrap: anywhere;
+}
+.bookscape .bs-heading {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--background-modifier-border);
+  padding: 12px 14px;
+}
+.bookscape .bs-heading strong {
+  max-height: 6em;
+  overflow: auto;
+}
+.bookscape .bs-body {
+  padding: 12px 14px;
+  overflow-y: auto;
+}
+.bookscape .bs-body p {
+  margin: 0 0 10px;
+  color: var(--text-muted);
+}
+.bookscape .bs-body h5 {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  margin: 16px 0 5px;
+}
+.bookscape .bs-tag {
+  cursor: pointer;
+  padding: 7px 0;
+}
+.bookscape .bs-tag small {
+  color: var(--text-muted);
+}
+.bookscape button.bs-row {
+  width: 100%;
+  display: block;
+  text-align: start;
+  white-space: normal;
+  box-shadow: none;
+  height: auto;
+  padding: 8px;
+  margin-bottom: 6px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+}
+.bookscape button.bs-row:hover {
+  background: var(--background-modifier-hover);
+}
+@container (min-width: 601px) {
+  .bookscape .bs-panel.on-left {
+    left: 12px;
+    right: auto;
+  }
+}
+@container (max-width: 600px) {
+  .bookscape .bs-panel:not(.bs-controls) {
+    top: auto;
+    bottom: 8px;
+    max-height: 43%;
+    left: 5%;
+    width: 90%;
+  }
+}
+
+.bookscape .bs-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+.bookscape button.bs-chip {
+  margin: 0;
+  padding: 4px 8px;
+  font-size: var(--font-ui-smaller);
+  border-radius: 16px;
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

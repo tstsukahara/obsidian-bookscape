@@ -1,0 +1,9 @@
+{
+  "id": "bookscape",
+  "name": "Bookscape",
+  "version": "1.0.0",
+  "minAppVersion": "1.7.5",
+  "description": "Explore connections between your reading notes through book covers, links, authors, and shared tags.",
+  "author": "tstsukahara",
+  "isDesktopOnly": false
+}
